@@ -1366,13 +1366,15 @@
         if (e.key === "ArrowLeft") show(cur - 1);
       });
 
-      // music: uses assets/music.mp3 if present, otherwise a soft synthesised tanpura-style drone
-      const btn = $("music");
+      // music: plays assets/music.mp3 from 35s, loops back to 35s; falls back to a synthesised drone if the file is missing
+      const btn = $("music"),
+        START = 35;
       let audio = null,
         ctx = null,
         nodes = [],
         playing = false,
         useSynth = false;
+
       function startSynth() {
         ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
         ctx.resume();
@@ -1417,35 +1419,67 @@
         }, 1200);
         nodes = [];
       }
+
+      function setUI(on) {
+        playing = on;
+        btn.classList.toggle("on", on);
+        btn.textContent = on ? "❚❚" : "♪";
+      }
+
+      function getAudio() {
+        if (audio) return audio;
+        audio = new Audio("assets/music.mp3");
+        audio.preload = "auto";
+        audio.volume = 0.5;
+        // jump to 35s once the file is ready
+        audio.addEventListener("loadedmetadata", () => {
+          if (audio.currentTime < START) audio.currentTime = START;
+        });
+        // loop: when the song ends, go back to 35s instead of 0s
+        audio.addEventListener("ended", () => {
+          audio.currentTime = START;
+          audio.play();
+        });
+        audio.addEventListener("error", () => {
+          useSynth = true;
+          if (playing) startSynth();
+        });
+        return audio;
+      }
+
+      // returns a promise: resolves if playback started, rejects if the browser blocked it
       function play() {
-        if (!useSynth) {
-          audio =
-            audio ||
-            Object.assign(new Audio("assets/music.mp3"), {
-              loop: true,
-              volume: 0.5,
-            });
-          audio.onerror = () => {
-            useSynth = true;
-            if (playing) startSynth();
-          };
-          audio.play().catch(() => {
-            useSynth = true;
-            startSynth();
-          });
-        } else startSynth();
-        playing = true;
-        btn.classList.add("on");
-        btn.textContent = "❚❚";
+        if (useSynth) {
+          startSynth();
+          setUI(true);
+          return Promise.resolve();
+        }
+        const a = getAudio();
+        if (a.currentTime < START) a.currentTime = START;
+        return a.play().then(() => setUI(true));
       }
       function pause() {
         if (audio) audio.pause();
         stopSynth();
-        playing = false;
-        btn.classList.remove("on");
-        btn.textContent = "♪";
+        setUI(false);
       }
-      btn.onclick = () => (playing ? pause() : play());
+
+      btn.onclick = () => (playing ? pause() : play().catch(() => {}));
+
+      // AUTOPLAY: try immediately; if the browser blocks it, start on the guest's first tap/click/key
+      let userPaused = false;
+      btn.addEventListener("click", () => {
+        userPaused = true;
+      });
+      play().catch(() => {
+        const evs = ["pointerdown", "touchend", "click", "keydown"];
+        const kick = (e) => {
+          if (e.target.closest && e.target.closest("#music")) return; // let the music button handle itself
+          if (!userPaused && !playing) play().catch(() => {});
+          evs.forEach((x) => removeEventListener(x, kick));
+        };
+        evs.forEach((x) => addEventListener(x, kick, { passive: true }));
+      });
 
       // scroll-to-top button
       const toTop = document.getElementById("toTop");
