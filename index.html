@@ -1366,9 +1366,9 @@
         if (e.key === "ArrowLeft") show(cur - 1);
       });
 
-      // music: plays assets/music.mp3 from 35s, loops back to 35s; falls back to a synthesised drone if the file is missing
+      // music: plays assets/music.mp3 from 25s, loops back to 25s; falls back to a synthesised drone if the file is missing
       const btn = $("music"),
-        START = 35;
+        START = 25;
       let audio = null,
         ctx = null,
         nodes = [],
@@ -1431,11 +1431,11 @@
         audio = new Audio("assets/music.mp3");
         audio.preload = "auto";
         audio.volume = 0.5;
-        // jump to 35s once the file is ready
+        // jump to 25s once the file is ready
         audio.addEventListener("loadedmetadata", () => {
           if (audio.currentTime < START) audio.currentTime = START;
         });
-        // loop: when the song ends, go back to 35s instead of 0s
+        // loop: when the song ends, go back to 25s instead of 0s
         audio.addEventListener("ended", () => {
           audio.currentTime = START;
           audio.play();
